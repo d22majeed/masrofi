@@ -1,4 +1,4 @@
-const CACHE = 'masrofi-v1';
+const CACHE = 'masrofi-v2';
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap';
 const TAILWIND = 'https://cdn.tailwindcss.com';
 
@@ -51,7 +51,7 @@ self.addEventListener('fetch', function (event) {
     event.respondWith((async function () {
       const cache = await caches.open(CACHE);
       try {
-        const res = await fetch(req);
+        const res = await fetch(new Request(req.url, { cache: 'no-cache' }));
         if (res && res.ok) cache.put('./index.html', res.clone());
         return res;
       } catch (e) {
