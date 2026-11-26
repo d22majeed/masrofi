@@ -864,6 +864,35 @@ document.addEventListener('click',function(event){
         /* =========================================================================
          * 5. التخزين المحلي (localStorage)
          * ========================================================================= */
+        /* استرجاع مصاريف يوم 2026/11/26 مرة واحدة فقط عند أول تشغيل على جهاز فارغ */
+        function restoreSeedOnce() {
+            try {
+                if (localStorage.getItem('masroofy_seed_v1')) return;
+                localStorage.setItem('masroofy_seed_v1', '1');
+                if (localStorage.getItem(STORAGE_KEY)) return;
+                const rows = [
+                    ['قيب', 10000, 12, 0],
+                    ['دين حلويات', 7000, 12, 5],
+                    ['اكل سمج', 5000, 12, 10],
+                    ['بتيتة', 2000, 12, 15],
+                    ['صمون', 1000, 22, 42],
+                    ['صمون', 500, 17, 29],
+                    ['طحين اكليجة', 1500, 12, 20],
+                    ['اشتراك الساحة', 1000, 12, 25]
+                ];
+                const list = rows.map((r, i) => ({
+                    id: 'exp_restore_' + i,
+                    amount: r[1],
+                    categoryId: 'custom',
+                    categoryName: r[0],
+                    customTitle: r[0],
+                    note: '',
+                    timestamp: new Date(2026, 10, 26, r[2], r[3], 0).getTime()
+                }));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {}
+        }
+
         function loadExpenses() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
@@ -2003,6 +2032,7 @@ document.addEventListener('click',function(event){
                 hideValidationAlert();
             });
 
+            restoreSeedOnce();
             loadExpenses();
             renderCategoriesGrid();
             updateTodayTotalBanner();
