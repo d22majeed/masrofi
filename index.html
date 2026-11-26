@@ -412,7 +412,7 @@ document.addEventListener('click',function(event){
                 <div id="dailyBreakdownList" class="space-y-3"></div>
             </div>
 
-            <div>
+            <div id="categoryDetailsWrap">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-xs font-semibold text-gray-400">تفاصيل الصرف (اضغط على البطاقة للتفاصيل)</h3>
                 </div>
@@ -1337,7 +1337,7 @@ document.addEventListener('click',function(event){
             filtered.forEach(item => {
                 const dayKey = formatNumericDateYMD(item.timestamp);
                 if (!daysMap.has(dayKey)) {
-                    daysMap.set(dayKey, { key: dayKey, ts: item.timestamp || 0, total: 0, count: 0, cats: new Map() });
+                    daysMap.set(dayKey, { key: dayKey, ts: item.timestamp || 0, total: 0, count: 0, items: [] });
                 }
                 const day = daysMap.get(dayKey);
                 const amount = Number(item.amount) || 0;
@@ -1345,14 +1345,7 @@ document.addEventListener('click',function(event){
                 day.count += 1;
                 if ((item.timestamp || 0) > day.ts) day.ts = item.timestamp;
 
-                const title = item.categoryName || item.customTitle || 'أخرى';
-                const catObj = getCategoryById(item.categoryId) || getCategoryByName(title);
-                if (!day.cats.has(title)) {
-                    day.cats.set(title, { title: title, color: catObj ? catObj.color : '#10b981', total: 0, count: 0 });
-                }
-                const c = day.cats.get(title);
-                c.total += amount;
-                c.count += 1;
+                day.items.push(item);
             });
 
             const days = Array.from(daysMap.values()).sort((a, b) => b.ts - a.ts);
@@ -1379,19 +1372,29 @@ document.addEventListener('click',function(event){
 
                 let bodyHtml = '';
                 if (isExpanded) {
-                    const cats = Array.from(day.cats.values()).sort((a, b) => b.total - a.total);
                     bodyHtml = `<div class="border-t border-cardBorder/80 bg-[#0d1413]/70 divide-y divide-cardBorder/50">`;
-                    cats.forEach(c => {
+                    day.items.slice().sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).forEach(item => {
+                        const title = item.categoryName || item.customTitle || 'أخرى';
+                        const catObj = getCategoryById(item.categoryId) || getCategoryByName(title);
+                        const color = catObj ? catObj.color : '#10b981';
+                        const subNote = item.note ? `<span class="text-xs text-emerald-300/90 font-medium"> — ${escapeHtml(item.note)}</span>` : '';
                         bodyHtml += `
                             <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${c.color};"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                     <div class="min-w-0">
-                                        <div class="text-xs font-bold text-gray-200 truncate">${escapeHtml(c.title)}</div>
-                                        <div class="text-[10px] text-gray-500">${c.count} ${c.count === 1 ? 'عملية' : 'عمليات'}</div>
+                                        <div class="text-xs font-bold text-gray-200 truncate">${escapeHtml(title)}${subNote}</div>
+                                        <div class="text-xs font-black text-emerald-400">${formatNumber(item.amount)} <span class="text-[10px] font-normal text-gray-400">د.ع</span> <span class="text-[10px] font-normal text-gray-500">• ${escapeHtml(formatExpenseTime(item.timestamp))}</span></div>
                                     </div>
                                 </div>
-                                <span class="text-xs font-black text-emerald-400 shrink-0">${formatNumber(c.total)} <span class="text-[10px] font-normal text-gray-400">د.ع</span></span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="startEditExpense('${item.id}')" title="تعديل" class="px-2.5 py-1 rounded-lg bg-inputBg hover:bg-[#23332f] text-amber-300 text-[11px] font-bold border border-cardBorder transition">
+                                        تعديل
+                                    </button>
+                                    <button type="button" onclick="openDeleteModal('${item.id}')" title="حذف" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] font-bold border border-rose-500/30 transition">
+                                        حذف
+                                    </button>
+                                </div>
                             </div>
                         `;
                     });
@@ -1419,6 +1422,10 @@ document.addEventListener('click',function(event){
             document.getElementById('transactionsCount').textContent = `${filtered.length} ${filtered.length === 1 ? 'عملية' : 'عمليات'}`;
 
             renderDailyBreakdown(filtered);
+            const catWrap = document.getElementById('categoryDetailsWrap');
+            if (catWrap) {
+                catWrap.classList.toggle('hidden', currentFilter !== 'daily' && filtered.length > 0);
+            }
 
             const listEl = document.getElementById('categoryBreakdownList');
             listEl.innerHTML = '';
