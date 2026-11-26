@@ -563,6 +563,11 @@ document.addEventListener('click',function(event){
                     <span>💾</span>
                     <span>نسخة احتياطية JSON</span>
                 </button>
+                <button type="button" onclick="document.getElementById('restoreBackupInput').click()" class="col-span-2 py-2.5 px-3 rounded-2xl bg-inputBg hover:bg-[#23332f] border border-cardBorder text-emerald-300 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                    <span>📂</span>
+                    <span>استرجاع من نسخة احتياطية</span>
+                </button>
+                <input type="file" id="restoreBackupInput" accept=".json,application/json" class="hidden" onchange="handleRestoreBackupFile(this)">
             </div>
 
             <!-- لوحة بديلة واضحة في حال قيّد المتصفح أو المعاينة التنزيل التلقائي -->
@@ -1398,7 +1403,14 @@ document.addEventListener('click',function(event){
                             </div>
                         `;
                     });
-                    bodyHtml += `</div>`;
+                    bodyHtml += `
+                        <div class="p-3">
+                            <button type="button" onclick="openShareMenuModal('${day.key}')" class="w-full py-2.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#07110e] text-xs font-extrabold flex items-center justify-center gap-2 transition">
+                                <span>📤</span>
+                                <span>مشاركة</span>
+                            </button>
+                        </div>
+                    </div>`;
                 }
 
                 card.innerHTML = headerHtml + bodyHtml;
@@ -1523,7 +1535,36 @@ document.addEventListener('click',function(event){
         /* =========================================================================
          * 10. قائمة المشاركة المستقلة الثلاثية: صورة فقط / نص فقط / حفظ
          * ========================================================================= */
-        function openShareMenuModal() {
+        // null = مشاركة التقرير الحالي، أو تاريخ يوم (YYYY/MM/DD) = مشاركة هذا اليوم فقط
+        let shareContext = null;
+
+        function getShareDayItems() {
+            return getFilteredExpenses(currentFilter)
+                .filter(item => formatNumericDateYMD(item.timestamp) === shareContext)
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        }
+
+        function getShareDaysSummary() {
+            const filtered = getFilteredExpenses(currentFilter);
+            const map = new Map();
+            filtered.forEach(item => {
+                const key = formatNumericDateYMD(item.timestamp);
+                if (!map.has(key)) map.set(key, { key: key, ts: item.timestamp || 0, total: 0, count: 0 });
+                const d = map.get(key);
+                d.total += Number(item.amount) || 0;
+                d.count += 1;
+                if ((item.timestamp || 0) > d.ts) d.ts = item.timestamp;
+            });
+            return Array.from(map.values()).sort((a, b) => b.ts - a.ts);
+        }
+
+        function getShareFileTag() {
+            if (shareContext) return 'day-' + shareContext.replace(/\//g, '-');
+            return currentFilter + '-' + formatNumericDateYMD(new Date()).replace(/\//g, '-');
+        }
+
+        function openShareMenuModal(dayKey) {
+            shareContext = (typeof dayKey === 'string' && dayKey) ? dayKey : null;
             const modal = document.getElementById('shareMenuModal');
             modal.style.display = 'flex';
         }
@@ -1534,6 +1575,40 @@ document.addEventListener('click',function(event){
         }
 
         function buildReportSummaryText() {
+            if (shareContext) {
+                const dayItems = getShareDayItems();
+                const dayTotal = dayItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+                const dayLines = [
+                    `📊 تقرير مصروفي (يوم)`,
+                    `📅 التاريخ: ${shareContext}`,
+                    `💰 المجموع: ${formatNumber(dayTotal)} د.ع (${dayItems.length} عملية)`,
+                    `────────────────────`
+                ];
+                dayItems.forEach(item => {
+                    const name = item.categoryName || item.customTitle || 'أخرى';
+                    const noteSuffix = item.note ? ` (${item.note})` : '';
+                    dayLines.push(`• ${name}${noteSuffix}: ${formatNumber(item.amount)} د.ع`);
+                });
+                return dayLines.join('\n');
+            }
+
+            if (currentFilter !== 'daily') {
+                const days = getShareDaysSummary();
+                const grand = days.reduce((sum, d) => sum + d.total, 0);
+                const names = { weekly: 'الأسبوعي', monthly: 'الشهري' };
+                const lines2 = [
+                    `📊 تقرير مصروفي (${names[currentFilter] || ''})`,
+                    `📅 التاريخ: ${formatNumericDateYMD(new Date())}`,
+                    `────────────────────`
+                ];
+                days.forEach(d => {
+                    lines2.push(`• ${d.key}: ${formatNumber(d.total)} د.ع`);
+                });
+                lines2.push(`────────────────────`);
+                lines2.push(`💰 مجموع كل الأيام: ${formatNumber(grand)} د.ع`);
+                return lines2.join('\n');
+            }
+
             const filtered = getFilteredExpenses(currentFilter);
             const totalAmount = filtered.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
             const periodNames = {
@@ -1574,32 +1649,65 @@ document.addEventListener('click',function(event){
         }
 
         function generateReportCanvasDataUrl() {
-            const filtered = getFilteredExpenses(currentFilter);
-            const totalAmount = filtered.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-            const periodNames = {
+            let filtered = getFilteredExpenses(currentFilter);
+            let periodNames = {
                 daily: 'تقرير المصاريف اليومي',
                 weekly: 'تقرير المصاريف الأسبوعي',
                 monthly: 'تقرير المصاريف الشهري'
             };
+            let headerDate = formatNumericDateYMD(new Date());
+            let sortedGroups = [];
 
-            const groupsMap = new Map();
-            filtered.forEach(item => {
-                const key = item.categoryName || item.customTitle || 'أخرى';
-                const catObj = getCategoryById(item.categoryId) || getCategoryByName(key);
-                if (!groupsMap.has(key)) {
-                    groupsMap.set(key, {
-                        title: key,
+            if (shareContext) {
+                // مشاركة يوم واحد: مصاريفه واحد واحد
+                filtered = getShareDayItems();
+                periodNames = { daily: 'مصاريف يوم', weekly: 'مصاريف يوم', monthly: 'مصاريف يوم' };
+                headerDate = shareContext;
+                sortedGroups = filtered.map(item => {
+                    const name = item.categoryName || item.customTitle || 'أخرى';
+                    const catObj = getCategoryById(item.categoryId) || getCategoryByName(name);
+                    return {
+                        title: name + (item.note ? ' — ' + item.note : ''),
                         color: catObj ? catObj.color : '#10b981',
-                        total: 0,
-                        count: 0
+                        total: Number(item.amount) || 0,
+                        count: 1,
+                        hideCount: true
+                    };
+                });
+            } else if (currentFilter !== 'daily') {
+                // التقرير الأسبوعي/الشهري: كل يوم بمجموعه، وبالآخر مجموع كل الأيام
+                const days = getShareDaysSummary();
+                sortedGroups = days.map(d => ({ title: d.key, color: '#10b981', total: d.total, count: d.count, hideCount: true }));
+                if (days.length > 0) {
+                    sortedGroups.push({
+                        title: 'مجموع كل الأيام',
+                        color: '#f59e0b',
+                        total: days.reduce((sum, d) => sum + d.total, 0),
+                        count: filtered.length,
+                        hideCount: true
                     });
                 }
-                const g = groupsMap.get(key);
-                g.total += Number(item.amount) || 0;
-                g.count += 1;
-            });
+            } else {
+                const groupsMap = new Map();
+                filtered.forEach(item => {
+                    const key = item.categoryName || item.customTitle || 'أخرى';
+                    const catObj = getCategoryById(item.categoryId) || getCategoryByName(key);
+                    if (!groupsMap.has(key)) {
+                        groupsMap.set(key, {
+                            title: key,
+                            color: catObj ? catObj.color : '#10b981',
+                            total: 0,
+                            count: 0
+                        });
+                    }
+                    const g = groupsMap.get(key);
+                    g.total += Number(item.amount) || 0;
+                    g.count += 1;
+                });
+                sortedGroups = Array.from(groupsMap.values()).sort((a, b) => b.total - a.total);
+            }
 
-            const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => b.total - a.total);
+            const totalAmount = filtered.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
             const rowHeight = 54;
             const baseHeight = 230;
             const canvasHeight = Math.max(360, baseHeight + Math.max(1, sortedGroups.length) * rowHeight + 50);
@@ -1630,7 +1738,7 @@ document.addEventListener('click',function(event){
             // تاريخ رقمي بحت بصيغة YYYY/MM/DD بدون أي اسم شهر
             ctx.fillStyle = '#9ca3af';
             ctx.font = '600 18px Cairo, sans-serif';
-            ctx.fillText(formatNumericDateYMD(new Date()), canvas.width - 56, 114);
+            ctx.fillText(headerDate, canvas.width - 56, 114);
 
             ctx.fillStyle = '#101816';
             roundRect(ctx, 52, 136, canvas.width - 104, 72, 18);
@@ -1667,7 +1775,7 @@ document.addEventListener('click',function(event){
 
                     ctx.fillStyle = '#e5eded';
                     ctx.font = '700 20px Cairo, sans-serif';
-                    ctx.fillText(`${g.title} (${g.count})`, canvas.width - 100, y + 1);
+                    ctx.fillText(g.hideCount ? g.title : `${g.title} (${g.count})`, canvas.width - 100, y + 1);
 
                     ctx.textAlign = 'left';
                     ctx.fillStyle = '#34d399';
@@ -1694,8 +1802,7 @@ document.addEventListener('click',function(event){
         async function dataUrlToPngFile(dataUrl) {
             const res = await fetch(dataUrl);
             const blob = await res.blob();
-            const dateTag = formatNumericDateYMD(new Date()).replace(/\//g, '-');
-            return new File([blob], `مصروفي-تقرير-${currentFilter}-${dateTag}.png`, { type: 'image/png' });
+            return new File([blob], `مصروفي-تقرير-${getShareFileTag()}.png`, { type: 'image/png' });
         }
 
         function isMobileOrIosBrowser() {
@@ -1721,7 +1828,7 @@ document.addEventListener('click',function(event){
             }
             if (downloadLink) {
                 downloadLink.href = dataUrl;
-                downloadLink.download = `مصروفي-تقرير-${currentFilter}-${dateTag}.png`;
+                downloadLink.download = `مصروفي-تقرير-${getShareFileTag()}.png`;
             }
             if (modal) {
                 modal.style.display = 'flex';
@@ -1845,7 +1952,7 @@ document.addEventListener('click',function(event){
                 const dateTag = formatNumericDateYMD(new Date()).replace(/\//g, '-');
                 const anchor = document.createElement('a');
                 anchor.href = dataUrl;
-                anchor.download = `مصروفي-تقرير-${currentFilter}-${dateTag}.png`;
+                anchor.download = `مصروفي-تقرير-${getShareFileTag()}.png`;
                 document.body.appendChild(anchor);
                 anchor.click();
                 document.body.removeChild(anchor);
@@ -1982,6 +2089,44 @@ document.addEventListener('click',function(event){
                     'تعذر التنزيل المباشر في هذه البيئة. يمكنك نسخ كود index.html كاملاً ولصقه مباشرة.'
                 );
             }
+        }
+
+        function handleRestoreBackupFile(inputEl) {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function () {
+                try {
+                    const parsed = JSON.parse(String(reader.result || ''));
+                    const incoming = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.expenses) ? parsed.expenses : null);
+                    if (!incoming) {
+                        showToast('الملف غير صالح كنسخة احتياطية', 'error');
+                        return;
+                    }
+                    const existingIds = new Set(expenses.map(e => e.id));
+                    let added = 0;
+                    incoming.forEach((item, i) => {
+                        if (!item || typeof item.amount !== 'number' || isNaN(item.amount) || item.amount <= 0) return;
+                        const id = item.id || ('exp_import_' + Date.now() + '_' + i);
+                        if (existingIds.has(id)) return;
+                        existingIds.add(id);
+                        expenses.push({ ...item, id: id, timestamp: Number(item.timestamp) || Date.now() });
+                        added += 1;
+                    });
+                    expenses.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    saveExpensesToStorage();
+                    updateTodayTotalBanner();
+                    renderReport();
+                    showToast(added > 0 ? `تم استرجاع ${added} مصروف` : 'كل المصاريف موجودة مسبقاً');
+                } catch (err) {
+                    showToast('تعذر قراءة ملف النسخة الاحتياطية', 'error');
+                }
+            };
+            reader.onerror = function () {
+                showToast('تعذر قراءة ملف النسخة الاحتياطية', 'error');
+            };
+            reader.readAsText(file);
+            inputEl.value = '';
         }
 
         function exportBackupJson() {
