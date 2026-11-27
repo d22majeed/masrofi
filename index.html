@@ -247,6 +247,17 @@ document.addEventListener('click',function(event){
                 </button>
             </div>
 
+            <!-- شارة الإضافة ليوم محدد -->
+            <div id="addDayBanner" class="hidden mb-3 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-emerald-300 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="addDayBannerText">إضافة ليوم</span>
+                </div>
+                <button type="button" onclick="clearAddToDay()" class="text-xs text-gray-300 hover:text-white underline font-medium">
+                    إلغاء
+                </button>
+            </div>
+
             <!-- حقل المبلغ والأزرار السريعة -->
             <div class="mb-4">
                 <div class="flex items-center justify-between mb-1.5">
@@ -273,6 +284,9 @@ document.addEventListener('click',function(event){
                     <span class="text-xs font-bold text-gray-400 mr-1">د.ع</span>
                 </div>
             </div>
+
+            <!-- سطر الحد الشهري (المتبقي من الشهر) -->
+            <button type="button" id="limitLine" onclick="setMonthlyLimit()" class="w-full mb-3.5 px-4 py-2 rounded-2xl text-xs font-bold text-center transition"></button>
 
             <!-- حقل الملاحظة (اختياري) -->
             <div class="mb-3.5">
@@ -396,6 +410,8 @@ document.addEventListener('click',function(event){
                     <div id="reportNumericDate" class="text-[11px] font-bold text-gray-400 mt-1">2026/11/26</div>
                 </div>
             </div>
+
+            <div id="monthCompareLine" class="hidden mb-3 px-4 py-2.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-bold text-center"></div>
 
             <!-- زر مشاركة واحد يفتح القائمة المستقلة ذات الخيارات الثلاثة: صورة / نص / حفظ -->
             <div class="mb-5">
@@ -1040,12 +1056,136 @@ document.addEventListener('click',function(event){
             amountInput.focus();
         }
 
+        /* =========================================================================
+         * الحد الشهري + مقارنة الشهر الماضي + الإضافة ليوم محدد
+         * ========================================================================= */
+        const LIMIT_KEY = 'masroofy_limit_v1';
+
+        function loadMonthlyLimit() {
+            try {
+                const v = Number(localStorage.getItem(LIMIT_KEY));
+                return v > 0 ? v : 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function getMonthTotal(monthOffset) {
+            const now = new Date();
+            const start = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1, 0, 0, 0, 0).getTime();
+            const end = new Date(now.getFullYear(), now.getMonth() + monthOffset + 1, 1, 0, 0, 0, 0).getTime();
+            return expenses
+                .filter(item => (item.timestamp || 0) >= start && (item.timestamp || 0) < end)
+                .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        }
+
+        function updateLimitLine() {
+            const el = document.getElementById('limitLine');
+            if (!el) return;
+            const limit = loadMonthlyLimit();
+            if (!limit) {
+                el.className = 'w-full mb-3.5 px-4 py-1.5 rounded-2xl text-[11px] font-semibold text-center transition text-amber-300/70 hover:text-amber-300';
+                el.textContent = '＋ تحديد حد شهري';
+                return;
+            }
+            const remaining = limit - getMonthTotal(0);
+            if (remaining >= 0) {
+                el.className = 'w-full mb-3.5 px-4 py-2 rounded-2xl text-xs font-bold text-center transition bg-amber-500/10 border border-amber-500/30 text-amber-300';
+                el.textContent = `المتبقي من الشهر: ${formatNumber(remaining)} د.ع`;
+            } else {
+                el.className = 'w-full mb-3.5 px-4 py-2 rounded-2xl text-xs font-bold text-center transition bg-rose-500/10 border border-rose-500/30 text-rose-300';
+                el.textContent = `تجاوزت الحد الشهري بـ ${formatNumber(-remaining)} د.ع`;
+            }
+        }
+
+        function setMonthlyLimit() {
+            const current = loadMonthlyLimit();
+            const raw = window.prompt('اكتب الحد الشهري بالدينار (اتركه فارغاً لإلغائه)', current ? String(current) : '');
+            if (raw === null) return;
+            const text = String(raw).trim();
+            try {
+                if (!text) {
+                    localStorage.removeItem(LIMIT_KEY);
+                } else {
+                    const n = parseAmountValue(text);
+                    if (Number.isNaN(n) || n <= 0) {
+                        showToast('اكتب رقماً صحيحاً', 'error');
+                        return;
+                    }
+                    localStorage.setItem(LIMIT_KEY, String(Math.round(n)));
+                }
+            } catch (e) {}
+            updateLimitLine();
+        }
+
+        // مقارنة هذا الشهر بالشهر الماضي (تظهر فقط إذا كان للشهر الماضي مصاريف)
+        function getMonthCompare() {
+            const prev = getMonthTotal(-1);
+            if (prev <= 0) return null;
+            const cur = getMonthTotal(0);
+            return { cur: cur, prev: prev, diff: cur - prev };
+        }
+
+        function getMonthCompareText(withCurrency) {
+            const c = getMonthCompare();
+            if (!c) return '';
+            const cur = withCurrency ? ' د.ع' : '';
+            const rel = c.diff < 0 ? `صرفت أقل بـ ${formatNumber(-c.diff)}${cur}`
+                : (c.diff > 0 ? `صرفت أكثر بـ ${formatNumber(c.diff)}${cur}` : 'نفس المبلغ');
+            return `الشهر الماضي: ${formatNumber(c.prev)}${cur} (${rel})`;
+        }
+
+        function updateMonthCompareLine() {
+            const el = document.getElementById('monthCompareLine');
+            if (!el) return;
+            const text = currentFilter === 'monthly' ? getMonthCompareText(true) : '';
+            if (text) {
+                el.textContent = text;
+                el.classList.remove('hidden');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        // إضافة مصروف لتاريخ يوم سابق من بطاقة اليوم
+        let addToDayKey = null;
+
+        function startAddToDay(dayKey) {
+            if (editingExpenseId) {
+                resetEntryForm();
+            }
+            addToDayKey = dayKey;
+            const banner = document.getElementById('addDayBanner');
+            const bannerText = document.getElementById('addDayBannerText');
+            if (bannerText) bannerText.textContent = `إضافة ليوم ${dayKey}`;
+            if (banner) banner.classList.remove('hidden');
+            const card = document.getElementById('entryCard');
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const amountInput = document.getElementById('amountInput');
+            if (amountInput) amountInput.focus();
+        }
+
+        function clearAddToDay() {
+            addToDayKey = null;
+            const banner = document.getElementById('addDayBanner');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        function getNewExpenseTimestamp() {
+            if (!addToDayKey) return Date.now();
+            const parts = addToDayKey.split('/').map(Number);
+            const now = new Date();
+            const ts = new Date(parts[0], parts[1] - 1, parts[2], now.getHours(), now.getMinutes(), now.getSeconds()).getTime();
+            return Number.isNaN(ts) ? Date.now() : ts;
+        }
+
         function resetEntryForm() {
             document.getElementById('amountInput').value = '';
             document.getElementById('noteInput').value = '';
             selectedCategoryId = null;
             editingExpenseId = null;
 
+            clearAddToDay();
             document.getElementById('editModeBanner').classList.add('hidden');
             document.getElementById('editActionButtons').classList.add('hidden');
             document.getElementById('editActionButtons').classList.remove('grid');
@@ -1100,7 +1240,7 @@ document.addEventListener('click',function(event){
                 categoryName: cat.name,
                 customTitle: '',
                 note: note,
-                timestamp: Date.now()
+                timestamp: getNewExpenseTimestamp()
             };
 
             expenses.unshift(newExpense);
@@ -1171,7 +1311,7 @@ document.addEventListener('click',function(event){
                 categoryName: note,
                 customTitle: note,
                 note: '',
-                timestamp: Date.now()
+                timestamp: getNewExpenseTimestamp()
             };
 
             expenses.unshift(newExpense);
@@ -1191,6 +1331,7 @@ document.addEventListener('click',function(event){
             if (!target) return;
 
             hideValidationAlert();
+            clearAddToDay();
             editingExpenseId = target.id;
             const matchedCat = getCategoryById(target.categoryId) || getCategoryByName(target.categoryName);
 
@@ -1294,6 +1435,7 @@ document.addEventListener('click',function(event){
             const todayItems = getFilteredExpenses('daily');
             const totalToday = todayItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
             document.getElementById('todayTotalAmount').textContent = formatNumber(totalToday);
+            updateLimitLine();
         }
 
         function setReportFilter(filterType) {
@@ -1404,8 +1546,12 @@ document.addEventListener('click',function(event){
                         `;
                     });
                     bodyHtml += `
-                        <div class="p-3">
-                            <button type="button" onclick="openShareMenuModal('${day.key}')" class="w-full py-2.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#07110e] text-xs font-extrabold flex items-center justify-center gap-2 transition">
+                        <div class="p-3 grid grid-cols-2 gap-2">
+                            <button type="button" onclick="startAddToDay('${day.key}')" class="py-2.5 px-4 rounded-2xl bg-inputBg hover:bg-[#23332f] border border-cardBorder text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-2 transition">
+                                <span>➕</span>
+                                <span>إضافة</span>
+                            </button>
+                            <button type="button" onclick="openShareMenuModal('${day.key}')" class="py-2.5 px-4 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#07110e] text-xs font-extrabold flex items-center justify-center gap-2 transition">
                                 <span>📤</span>
                                 <span>مشاركة</span>
                             </button>
@@ -1434,6 +1580,7 @@ document.addEventListener('click',function(event){
             document.getElementById('transactionsCount').textContent = `${filtered.length} ${filtered.length === 1 ? 'عملية' : 'عمليات'}`;
 
             renderDailyBreakdown(filtered);
+            updateMonthCompareLine();
             const catWrap = document.getElementById('categoryDetailsWrap');
             if (catWrap) {
                 catWrap.classList.toggle('hidden', currentFilter !== 'daily' && filtered.length > 0);
@@ -1587,7 +1734,7 @@ document.addEventListener('click',function(event){
                 dayItems.forEach(item => {
                     const name = item.categoryName || item.customTitle || 'أخرى';
                     const noteSuffix = item.note ? ` (${item.note})` : '';
-                    dayLines.push(`• ${name}${noteSuffix}: ${formatNumber(item.amount)} د.ع`);
+                    dayLines.push(`• ${name}${noteSuffix}: ${formatNumber(item.amount)}`);
                 });
                 return dayLines.join('\n');
             }
@@ -1600,11 +1747,14 @@ document.addEventListener('click',function(event){
                 const lines2 = [
                     `📊 تقرير مصروفي (${names[currentFilter] || ''})`,
                     `📅 التاريخ: ${formatNumericDateYMD(new Date())}`,
-                    `💰 المجموع الكلي: ${formatNumber(grand)} د.ع (${countAll} عملية)`,
-                    `────────────────────`
+                    `💰 المجموع الكلي: ${formatNumber(grand)} د.ع (${countAll} عملية)`
                 ];
+                if (currentFilter === 'monthly' && getMonthCompare()) {
+                    lines2.push(`📈 ${getMonthCompareText(false)}`);
+                }
+                lines2.push(`────────────────────`);
                 days.forEach(d => {
-                    lines2.push(`• ${d.key}: ${formatNumber(d.total)} د.ع`);
+                    lines2.push(`• ${d.key}: ${formatNumber(d.total)}`);
                 });
                 return lines2.join('\n');
             }
@@ -1642,7 +1792,7 @@ document.addEventListener('click',function(event){
                 .sort((a, b) => b.total - a.total)
                 .forEach(g => {
                     const noteSuffix = g.notes.length ? ` (${g.notes.join('، ')})` : '';
-                    lines.push(`• ${g.title}${noteSuffix}: ${formatNumber(g.total)} د.ع`);
+                    lines.push(`• ${g.title}${noteSuffix}: ${formatNumber(g.total)}`);
                 });
 
             return lines.join('\n');
@@ -1678,6 +1828,18 @@ document.addEventListener('click',function(event){
                 // التقرير الأسبوعي/الشهري: كل يوم بمجموعه، وبالآخر مجموع كل الأيام
                 const days = getShareDaysSummary();
                 sortedGroups = days.map(d => ({ title: d.key, color: '#10b981', total: d.total, count: d.count, hideCount: true }));
+                if (currentFilter === 'monthly' && getMonthCompare()) {
+                    const mc = getMonthCompare();
+                    sortedGroups.push({
+                        title: `الشهر الماضي: ${formatNumber(mc.prev)}`,
+                        color: '#38bdf8',
+                        textColor: '#7dd3fc',
+                        rightText: mc.diff < 0 ? `أقل بـ ${formatNumber(-mc.diff)}` : (mc.diff > 0 ? `أكثر بـ ${formatNumber(mc.diff)}` : 'نفس المبلغ'),
+                        total: 0,
+                        count: 0,
+                        hideCount: true
+                    });
+                }
             } else {
                 const groupsMap = new Map();
                 filtered.forEach(item => {
@@ -1764,14 +1926,14 @@ document.addEventListener('click',function(event){
                     ctx.arc(canvas.width - 78, y - 6, 7, 0, Math.PI * 2);
                     ctx.fill();
 
-                    ctx.fillStyle = '#e5eded';
+                    ctx.fillStyle = g.textColor || '#e5eded';
                     ctx.font = '700 20px Cairo, sans-serif';
                     ctx.fillText(g.hideCount ? g.title : `${g.title} (${g.count})`, canvas.width - 100, y + 1);
 
                     ctx.textAlign = 'left';
-                    ctx.fillStyle = '#34d399';
+                    ctx.fillStyle = g.textColor || '#34d399';
                     ctx.font = '800 20px Cairo, sans-serif';
-                    ctx.fillText(`${formatNumber(g.total)} د.ع`, 74, y + 1);
+                    ctx.fillText(g.rightText !== undefined ? g.rightText : `${formatNumber(g.total)}`, 74, y + 1);
 
                     y += rowHeight;
                 });
