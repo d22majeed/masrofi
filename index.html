@@ -472,6 +472,28 @@ document.addEventListener('click',function(event){
         </div>
     </div>
 
+    <!-- نافذة تحديد الميزانية الشهرية -->
+    <div id="limitModal" style="display: none;" class="fixed inset-0 z-50 items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-cardBg border border-cardBorder rounded-[26px] max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-amber-300 text-center mb-4">حدّد ميزانيتك الشهرية</h3>
+            <div class="relative flex items-center mb-5">
+                <input type="text" id="limitInput" inputmode="numeric" dir="ltr" placeholder="1,000,000" oninput="this.value = formatAmountInputDisplay(this.value)" class="w-full bg-inputBg border border-cardBorder focus:border-amber-400/70 rounded-2xl pl-4 pr-14 py-3.5 text-white text-xl font-bold text-center outline-none transition">
+                <span class="absolute right-4 text-sm font-bold text-gray-400 select-none">د.ع</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="saveMonthlyLimit()" class="py-3 rounded-2xl bg-[#10b981] hover:bg-emerald-400 text-[#07110e] font-extrabold text-sm transition">
+                    OK
+                </button>
+                <button type="button" onclick="closeLimitModal()" class="py-3 rounded-2xl bg-inputBg hover:bg-[#23332f] text-gray-200 font-bold text-sm transition">
+                    إلغاء
+                </button>
+                <button type="button" onclick="deleteMonthlyLimit()" class="py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-sm transition">
+                    حذف
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- قائمة المشاركة المستقلة ذات الخيارات الثلاثة: صورة / نص / حفظ -->
     <div id="shareMenuModal" style="display: none;" class="fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4">
         <div class="bg-cardBg border border-cardBorder rounded-[26px] max-w-sm w-full p-5 shadow-2xl">
@@ -1099,10 +1121,30 @@ document.addEventListener('click',function(event){
         }
 
         function setMonthlyLimit() {
+            const modal = document.getElementById('limitModal');
+            const input = document.getElementById('limitInput');
             const current = loadMonthlyLimit();
-            const raw = window.prompt('اكتب الحد الشهري بالدينار (اتركه فارغاً لإلغائه)', current ? String(current) : '');
-            if (raw === null) return;
-            const text = String(raw).trim();
+            if (input) {
+                input.value = current ? formatNumber(current) : '';
+            }
+            if (modal) {
+                modal.style.display = 'flex';
+            }
+            if (input) {
+                setTimeout(() => input.focus(), 50);
+            }
+        }
+
+        function closeLimitModal() {
+            const modal = document.getElementById('limitModal');
+            if (modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        function saveMonthlyLimit() {
+            const input = document.getElementById('limitInput');
+            const text = input ? String(input.value).trim() : '';
             try {
                 if (!text) {
                     localStorage.removeItem(LIMIT_KEY);
@@ -1115,6 +1157,15 @@ document.addEventListener('click',function(event){
                     localStorage.setItem(LIMIT_KEY, String(Math.round(n)));
                 }
             } catch (e) {}
+            closeLimitModal();
+            updateLimitLine();
+        }
+
+        function deleteMonthlyLimit() {
+            try {
+                localStorage.removeItem(LIMIT_KEY);
+            } catch (e) {}
+            closeLimitModal();
             updateLimitLine();
         }
 
@@ -2317,6 +2368,8 @@ document.addEventListener('click',function(event){
             if (installModal) installModal.style.display = 'none';
             if (deleteModal) deleteModal.style.display = 'none';
             if (shareModal) shareModal.style.display = 'none';
+            const limitModalEl = document.getElementById('limitModal');
+            if (limitModalEl) limitModalEl.style.display = 'none';
             if (imageSaveModal) imageSaveModal.style.display = 'none';
             hideValidationAlert();
             syncNumericDatesInUi();
