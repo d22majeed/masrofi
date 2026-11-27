@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>مصروفي</title>
+  <meta name="theme-color" content="#07110d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مصروفي" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link id="app-manifest" rel="manifest" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" />
+  <link id="favicon-icon" rel="icon" type="image/png" />
+  
+  <!-- خطوط جوجل: Readex Pro & Cairo لمظهر طوخ وممتد وأنيق -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Readex+Pro:wght@600;700&display=swap" rel="stylesheet">
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --bg-base: #07110d;
+      --bg-gradient-top: #102a21;
+      --card-bg: #111f1a;
+      --card-surface: #0c1713;
+      --border-subtle: #1c332b;
+      --border-strong: #27473c;
+      --text-main: #f4faf7;
+      --text-secondary: #8ea89e;
+      --text-muted: #5a756b;
+      --emerald-accent: #10b981;
+      --emerald-light: #34d399;
+      --amber-accent: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Readex Pro', 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      font-stretch: 108%;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle at 50% 0%, var(--bg-gradient-top) 0%, var(--bg-base) 65%);
+      color: var(--text-main);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .safe-area-wrapper {
+      padding-top: max(env(safe-area-inset-top), 12px);
+      padding-bottom: max(env(safe-area-inset-bottom), 20px);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    /* التخطيط الشبكي للتصنيفات الخمسة: صفان (2 مقابل 2) والخامس ممتد بالكامل */
+    .category-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem;
+    }
+
+    .category-btn-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 52px;
+      padding: 0.75rem 0.65rem;
+      border-radius: 1rem;
+      border: 1px solid #1c332b;
+      background-color: #0e1a16;
+      color: #a4bdb3;
+      transition: all 0.15s ease;
+    }
+
+    .category-btn-item:active {
+      transform: scale(0.97);
+    }
+
+    /* العنصر الخامس يمتد بعرض الخانتين */
+    .category-grid-5 .category-btn-item:nth-child(5) {
+      grid-column: span 2 / span 2;
+    }
+
+    .category-btn-inner {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      max-width: 100%;
+    }
+
+    .category-label-text {
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+      white-space: normal;
+      word-break: keep-all;
+      text-align: center;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.96) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1c332b;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="safe-area-wrapper max-w-md mx-auto px-4 min-h-dvh flex flex-col"></div>
+
+  <script>
+    // ==========================================
+    // 1. توليد أيقونة التطبيق وملف Manifest للآيفون
+    // ==========================================
+    (function setupPWA() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#07110d';
+        ctx.fillRect(0, 0, 512, 512);
+
+        const grad = ctx.createRadialGradient(256, 180, 40, 256, 256, 300);
+        grad.addColorStop(0, '#133a2c');
+        grad.addColorStop(1, '#07110d');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.roundRect(42, 42, 428, 428, 96);
+        ctx.stroke();
+
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.roundRect(136, 166, 240, 180, 38);
+        ctx.fill();
+
+        ctx.fillStyle = '#07110d';
+        ctx.beginPath();
+        ctx.roundRect(290, 224, 96, 64, 20);
+        ctx.fill();
+
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.arc(325, 256, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        const iconUrl = canvas.toDataURL('image/png');
+        document.getElementById('apple-touch-icon').href = iconUrl;
+        document.getElementById('favicon-icon').href = iconUrl;
+
+        const manifest = {
+          name: 'مصروفي - إدارة مصاريف البيت',
+          short_name: 'مصروفي',
+          description: 'تطبيق بسيط وذكي لتسجيل ومتابعة مصاريف البيت اليومية والشهرية',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#07110d',
+          theme_color: '#07110d',
+          orientation: 'portrait',
+          icons: [
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        document.getElementById('app-manifest').href = URL.createObjectURL(manifestBlob);
+      } catch (e) {
+        console.warn('PWA icon setup skipped:', e);
+      }
+    })();
+
+    // ==========================================
+    // 2. البيانات الثابتة والتصنيفات (5 تصنيفات فقط)
+    // ==========================================
+    const STORAGE_KEY = 'masroufi_iqd_data_v1';
+
+    const CATEGORIES = [
+      { id: 'groceries', label: 'أكل ومقاضي', color: '#10b981', dot: 'bg-emerald-500' },
+      { id: 'bills', label: 'فواتير واشتراكات', color: '#f59e0b', dot: 'bg-amber-500' },
+      { id: 'home', label: 'البيت وصيانة', color: '#a855f7', dot: 'bg-purple-500' },
+      { id: 'sweets', label: 'حلويات', color: '#ec4899', dot: 'bg-pink-500' },
+      { id: 'other', label: 'أخرى', color: '#64748b', dot: 'bg-slate-400' }
+    ];
+
+    const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+
+    const MONTHS_AR = [
+      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    ];
+
+    // ==========================================
+    // 3. إدارة الحالة والتخزين المحلي
+    // ==========================================
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+            monthlyBudget: Number(parsed.monthlyBudget) || 0,
+            lastCategory: CATEGORY_MAP[parsed.lastCategory] ? parsed.lastCategory : 'groceries'
+          };
+        }
+      } catch (e) {
+        console.error('Error loading storage:', e);
+      }
+      return {
+        expenses: [],
+        monthlyBudget: 0,
+        lastCategory: 'groceries'
+      };
+    }
+
+    const saved = loadState();
+
+    const state = {
+      view: 'add', // 'add' | 'summary' | 'history'
+      selectedDate: getTodayISO(),
+      amountInput: '',
+      selectedCategory: saved.lastCategory,
+      noteInput: '',
+      editingExpenseId: null,
+      summaryPeriod: 'daily', // 'daily' | 'weekly' | 'monthly'
+      expandedCategory: null,
+      historyFilter: 'all',
+      historySearch: '',
+      historyMonth: getTodayISO().slice(0, 7),
+      expenses: saved.expenses,
+      monthlyBudget: saved.monthlyBudget,
+      modal: null, // 'budget' | 'install' | 'confirmClear' | 'export'
+      budgetDraft: '',
+      toast: null
+    };
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          expenses: state.expenses,
+          monthlyBudget: state.monthlyBudget,
+          lastCategory: state.selectedCategory
+        }));
+      } catch (e) {
+        console.error('Error saving storage:', e);
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      state.toast = { message, type };
+      render();
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        state.toast = null;
+        render();
+      }, 2600);
+    }
+
+    // ==========================================
+    // 4. دوال التنسيق والحسابات
+    // ==========================================
+    function formatIQD(num) {
+      const val = Math.round(Number(num) || 0);
+      return val.toLocaleString('en-US');
+    }
+
+    function formatDateSlash(isoDate) {
+      if (!isoDate) return '';
+      return isoDate.replace(/-/g, '/');
+    }
+
+    function formatDateArabic(isoDate) {
+      if (!isoDate) return '';
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const today = getTodayISO();
+      const yesterdayDate = new Date();
+      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+      const yesterdayISO = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+      if (isoDate === today) return `اليوم • ${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+      if (isoDate === yesterdayISO) return `أمس • ${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+      return `${d} ${MONTHS_AR[m - 1]} ${y}`;
+    }
+
+    function getWeekRange(isoDate) {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const current = new Date(y, m - 1, d);
+      const dayOfWeek = current.getDay(); // 0 = Sun ... 6 = Sat
+      const diffToSaturday = (dayOfWeek + 1) % 7;
+      const start = new Date(current);
+      start.setDate(current.getDate() - diffToSaturday);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+
+      const toISO = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      return { start: toISO(start), end: toISO(end) };
+    }
+
+    function getFilteredExpensesByPeriod(period, refDate) {
+      if (period === 'daily') {
+        return state.expenses.filter(e => e.date === refDate);
+      }
+      if (period === 'weekly') {
+        const { start, end } = getWeekRange(refDate);
+        return state.expenses.filter(e => e.date >= start && e.date <= end);
+      }
+      const monthPrefix = refDate.slice(0, 7);
+      return state.expenses.filter(e => e.date.startsWith(monthPrefix));
+    }
+
+    function sumExpenses(list) {
+      return list.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+    }
+
+    function shiftDate(isoDate, deltaDays) {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==========================================
+    // 5. الإجراءات والتفاعلات
+    // ==========================================
+    window.setView = function(viewName) {
+      state.view = viewName;
+      state.expandedCategory = null;
+      render();
+      if (viewName === 'add') {
+        setTimeout(() => {
+          const inp = document.getElementById('amount-input');
+          if (inp) inp.focus();
+        }, 50);
+      }
+    };
+
+    window.changeSelectedDate = function(newDate) {
+      if (!newDate) return;
+      state.selectedDate = newDate;
+      state.historyMonth = newDate.slice(0, 7);
+      render();
+    };
+
+    window.stepDate = function(delta) {
+      state.selectedDate = shiftDate(state.selectedDate, delta);
+      state.historyMonth = state.selectedDate.slice(0, 7);
+      render();
+    };
+
+    window.addQuickAmount = function(val) {
+      const current = Number(state.amountInput) || 0;
+      state.amountInput = String(current + val);
+      const inp = document.getElementById('amount-input');
+      if (inp) {
+        inp.value = formatIQD(state.amountInput);
+        inp.focus();
+      }
+      updateSaveButtonState();
+    };
+
+    window.clearAmount = function() {
+      state.amountInput = '';
+      const inp = document.getElementById('amount-input');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      updateSaveButtonState();
+    };
+
+    window.handleAmountTyping = function(el) {
+      const digitsOnly = el.value.replace(/[^\d]/g, '');
+      state.amountInput = digitsOnly;
+      el.value = digitsOnly ? formatIQD(digitsOnly) : '';
+      updateSaveButtonState();
+    };
+
+    function updateSaveButtonState() {
+      const btn = document.getElementById('save-expense-btn');
+      if (!btn) return;
+      const valid = Number(state.amountInput) > 0;
+      if (valid) {
+        btn.disabled = false;
+        btn.className = 'w-full py-4 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-500/20 cursor-pointer';
+      } else {
+        btn.disabled = true;
+        btn.className = 'w-full py-4 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2 transition-all bg-[#12261f] text-[#456358] border border-[#1a332a] cursor-not-allowed';
+      }
+    }
+
+    window.selectCategory = function(catId) {
+      state.selectedCategory = catId;
+      render();
+    };
+
+    window.handleNoteTyping = function(val) {
+      state.noteInput = val;
+    };
+
+    window.saveExpense = function(e) {
+      if (e) e.preventDefault();
+      const amount = Number(state.amountInput);
+      if (!amount || amount <= 0) {
+        showToast('يرجى إدخال مبلغ صحيح أولاً', 'error');
+        return;
+      }
+
+      if (state.editingExpenseId) {
+        const idx = state.expenses.findIndex(item => item.id === state.editingExpenseId);
+        if (idx !== -1) {
+          state.expenses[idx] = {
+            ...state.expenses[idx],
+            amount,
+            category: state.selectedCategory,
+            note: state.noteInput.trim(),
+            date: state.selectedDate
+          };
+        }
+        state.editingExpenseId = null;
+        showToast('تم تعديل الصرفية بنجاح');
+      } else {
+        state.expenses.unshift({
+          id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          amount,
+          category: state.selectedCategory,
+          note: state.noteInput.trim(),
+          date: state.selectedDate,
+          createdAt: Date.now()
+        });
+        showToast(`تم تسجيل ${formatIQD(amount)} د.ع`);
+      }
+
+      state.amountInput = '';
+      state.noteInput = '';
+      persistState();
+      render();
+    };
+
+    window.startEditExpense = function(id) {
+      const target = state.expenses.find(e => e.id === id);
+      if (!target) return;
+      state.editingExpenseId = target.id;
+      state.amountInput = String(target.amount);
+      state.selectedCategory = CATEGORY_MAP[target.category] ? target.category : 'other';
+      state.noteInput = target.note || '';
+      state.selectedDate = target.date;
+      state.view = 'add';
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById('amount-input');
+        if (inp) inp.focus();
+      }, 60);
+    };
+
+    window.cancelEdit = function() {
+      state.editingExpenseId = null;
+      state.amountInput = '';
+      state.noteInput = '';
+      render();
+    };
+
+    window.deleteExpense = function(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      if (state.editingExpenseId === id) {
+        state.editingExpenseId = null;
+        state.amountInput = '';
+        state.noteInput = '';
+      }
+      persistState();
+      showToast('تم حذف العملية');
+      render();
+    };
+
+    window.setSummaryPeriod = function(period) {
+      state.summaryPeriod = period;
+      state.expandedCategory = null;
+      render();
+    };
+
+    window.toggleExpandCategory = function(catId) {
+      state.expandedCategory = state.expandedCategory === catId ? null : catId;
+      render();
+    };
+
+    window.setHistoryFilter = function(catId) {
+      state.historyFilter = catId;
+      render();
+    };
+
+    window.setHistorySearch = function(val) {
+      state.historySearch = val;
+      render();
+      const inp = document.getElementById('history-search-input');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(val.length, val.length);
+      }
+    };
+
+    window.setHistoryMonth = function(val) {
+      state.historyMonth = val;
+      render();
+    };
+
+    // دالة مساعدة لفتح كيبورد الأرقام مباشرة لحقل الميزانية الشهرية
+    function focusBudgetInputImmediately() {
+      const inp = document.getElementById('budget-input');
+      if (inp) {
+        inp.focus();
+        const len = inp.value.length;
+        try {
+          inp.setSelectionRange(len, len);
+        } catch (err) {}
+      }
+    }
+
+    window.openModal = function(modalName) {
+      state.modal = modalName;
+      if (modalName === 'budget') {
+        state.budgetDraft = state.monthlyBudget > 0 ? String(state.monthlyBudget) : '';
+      }
+      render();
+      if (modalName === 'budget') {
+        focusBudgetInputImmediately();
+        requestAnimationFrame(focusBudgetInputImmediately);
+        setTimeout(focusBudgetInputImmediately, 50);
+      }
+    };
+
+    window.closeModal = function() {
+      state.modal = null;
+      render();
+    };
+
+    window.handleBudgetTyping = function(el) {
+      const digits = el.value.replace(/[^\d]/g, '');
+      state.budgetDraft = digits;
+      el.value = digits ? formatIQD(digits) : '';
+    };
+
+    window.saveBudget = function() {
+      state.monthlyBudget = Number(state.budgetDraft) || 0;
+      state.modal = null;
+      persistState();
+      showToast(state.monthlyBudget > 0 ? 'تم تحديث الميزانية الشهرية' : 'تم إلغاء حد الميزانية');
+      render();
+    };
+
+    window.clearAllData = function() {
+      state.expenses = [];
+      state.monthlyBudget = 0;
+      state.editingExpenseId = null;
+      state.amountInput = '';
+      state.noteInput = '';
+      state.modal = null;
+      persistState();
+      showToast('تم مسح جميع البيانات');
+      render();
+    };
+
+    window.shareSummaryText = async function() {
+      const periodLabels = { daily: 'اليوم', weekly: 'هذا الأسبوع', monthly: 'هذا الشهر' };
+      const list = getFilteredExpensesByPeriod(state.summaryPeriod, state.selectedDate);
+      const total = sumExpenses(list);
+      const dateStr = formatDateSlash(state.selectedDate);
+
+      let text = `📊 ملخص مصاريف البيت (${periodLabels[state.summaryPeriod]} - ${dateStr})
+`;
+      text += `💰 المجموع الكلي: ${formatIQD(total)} د.ع
+`;
+      text += `🧾 عدد العمليات: ${list.length}
+`;
+      text += `━━━━━━━━━━━━━━
+`;
+
+      CATEGORIES.forEach(cat => {
+        const catTotal = sumExpenses(list.filter(e => e.category === cat.id));
+        if (catTotal > 0) {
+          text += `• ${cat.label}: ${formatIQD(catTotal)} د.ع
+`;
+        }
+      });
+
+      if (state.monthlyBudget > 0 && state.summaryPeriod === 'monthly') {
+        const rem = state.monthlyBudget - total;
+        text += `━━━━━━━━━━━━━━
+`;
+        text += `🎯 الميزانية: ${formatIQD(state.monthlyBudget)} د.ع
+`;
+        text += rem >= 0
+          ? `✅ المتبقي: ${formatIQD(rem)} د.ع`
+          : `⚠️ تجاوزت الميزانية بـ: ${formatIQD(Math.abs(rem))} د.ع`;
+      }
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'ملخص مصروفي', text });
+          return;
+        } catch (e) {}
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('تم نسخ الملخص للحافظة لمشاركته');
+      } catch (e) {
+        showToast('تعذر النسخ التلقائي', 'error');
+      }
+    };
+
+    // ==========================================
+    // 6. مكونات الواجهة (Render Views)
+    // ==========================================
+    function renderHeader() {
+      return `
+        <header class="flex items-center justify-between pt-1 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
+              <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="text-lg font-black tracking-tight text-white leading-tight">مصروفي</h1>
+              <p class="text-[11px] font-bold text-emerald-400/90 tabular-nums">${formatDateSlash(state.selectedDate)}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="openModal('install')" class="px-2.5 py-2 rounded-xl bg-[#111f1a] border border-[#1d352d] text-[#9bb5ab] hover:text-white text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95" title="تثبيت كتطبيق على الآيفون">
+              <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>تثبيت</span>
+            </button>
+            <button onclick="openModal('budget')" class="px-2.5 py-2 rounded-xl bg-[#111f1a] border border-[#1d352d] text-[#9bb5ab] hover:text-white text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95" title="تحديد الميزانية الشهرية">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>الميزانية</span>
+            </button>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderAddView() {
+      const todayExpenses = getFilteredExpensesByPeriod('daily', state.selectedDate);
+      const todayTotal = sumExpenses(todayExpenses);
+
+      const monthExpenses = getFilteredExpensesByPeriod('monthly', state.selectedDate);
+      const monthTotal = sumExpenses(monthExpenses);
+      const hasBudget = state.monthlyBudget > 0;
+      const remaining = state.monthlyBudget - monthTotal;
+
+      const formattedInput = state.amountInput ? formatIQD(state.amountInput) : '';
+      const isValid = Number(state.amountInput) > 0;
+
+      return `
+        <form onsubmit="saveExpense(event)" class="bg-[#0f1c17]/95 border border-[#1c332b] rounded-3xl p-4 shadow-2xl space-y-4 animate-pop">
+          
+          <!-- شريط اختيار التاريخ -->
+          <div class="flex items-center justify-between bg-[#0a1410] border border-[#192e26] rounded-2xl px-3 py-2">
+            <div class="flex items-center gap-2 text-xs text-emerald-400 font-extrabold">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>${state.editingExpenseId ? 'تعديل صرفية' : 'إضافة ليوم'} ${formatDateSlash(state.selectedDate)}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="stepDate(-1)" class="w-7 h-7 rounded-lg bg-[#13241e] text-[#8ea89e] hover:text-white flex items-center justify-center active:scale-90" title="اليوم السابق">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <label class="relative cursor-pointer px-2 py-1 rounded-lg bg-[#13241e] text-[11px] font-bold text-[#c7dcd3] hover:bg-[#193028] flex items-center gap-1">
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>تغيير</span>
+                <input type="date" value="${state.selectedDate}" onchange="changeSelectedDate(this.value)" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+              </label>
+              <button type="button" onclick="stepDate(1)" class="w-7 h-7 rounded-lg bg-[#13241e] text-[#8ea89e] hover:text-white flex items-center justify-center active:scale-90" title="اليوم التالي">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- حقل المبلغ الكبير -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-[#9cb5ab]">كم صرفت؟</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="addQuickAmount(1000)" class="px-2 py-1 rounded-lg bg-[#13261f] border border-[#1f3d32] text-[11px] font-extrabold text-emerald-300 active:scale-95 tabular-nums">+1,000</button>
+                <button type="button" onclick="addQuickAmount(5000)" class="px-2 py-1 rounded-lg bg-[#13261f] border border-[#1f3d32] text-[11px] font-extrabold text-emerald-300 active:scale-95 tabular-nums">+5,000</button>
+                <button type="button" onclick="addQuickAmount(25000)" class="px-2 py-1 rounded-lg bg-[#13261f] border border-[#1f3d32] text-[11px] font-extrabold text-emerald-300 active:scale-95 tabular-nums">+25,000</button>
+                ${state.amountInput ? `<button type="button" onclick="clearAmount()" class="px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-extrabold text-rose-300 active:scale-95">مسح</button>` : ''}
+              </div>
+            </div>
+
+            <div class="relative flex items-center justify-center border-b-2 border-[#1f3a30] focus-within:border-emerald-400 transition-colors pb-2 pt-1">
+              <input
+                id="amount-input"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                autocomplete="off"
+                placeholder="0"
+                value="${formattedInput}"
+                oninput="handleAmountTyping(this)"
+                class="w-full bg-transparent text-center text-4xl sm:text-5xl font-black text-white placeholder-[#2f4a40] focus:outline-none tabular-nums tracking-tight"
+              />
+              <span class="absolute left-2 bottom-3 text-sm font-extrabold text-[#7d998e]">د.ع</span>
+            </div>
+          </div>
+
+          <!-- شريط مجموع مصاريف اليوم -->
+          <div class="bg-[#0a1410] border border-[#1a3028] rounded-2xl px-4 py-3 flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#8ea89e]">مجموع مصاريف اليوم</span>
+            <div class="text-left tabular-nums">
+              <span class="text-lg font-black text-emerald-400">${formatIQD(todayTotal)}</span>
+              <span class="text-xs font-extrabold text-[#7d998e] mr-1">د.ع</span>
+            </div>
+          </div>
+
+          <!-- شريط الميزانية الشهرية -->
+          <button type="button" onclick="openModal('budget')" class="w-full bg-[#1a180d]/90 border border-amber-500/25 hover:border-amber-500/45 rounded-2xl px-4 py-2.5 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+            ${hasBudget ? `
+              <span class="text-xs font-extrabold ${remaining >= 0 ? 'text-amber-300' : 'text-rose-400'} tabular-nums">
+                ${remaining >= 0
+                  ? `المتبقي من الشهر: ${formatIQD(remaining)} د.ع`
+                  : `تجاوزت الميزانية الشهرية بـ: ${formatIQD(Math.abs(remaining))} د.ع`}
+              </span>
+            ` : `
+              <i data-lucide="target" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span class="text-xs font-extrabold text-amber-300">اضغط لتحديد ميزانيتك الشهرية</span>
+            `}
+          </button>
+
+          <!-- اختيار التصنيف: 5 تصنيفات (2 مقابل 2 والخامس ممتد) مع توسيط النص -->
+          <div>
+            <label class="block text-xs font-extrabold text-[#9cb5ab] mb-2">التصنيف</label>
+            <div class="category-grid-5">
+              ${CATEGORIES.map(cat => {
+                const active = state.selectedCategory === cat.id;
+                return `
+                  <button
+                    type="button"
+                    onclick="selectCategory('${cat.id}')"
+                    class="category-btn-item ${active ? 'border-emerald-400 bg-emerald-500/15 text-white shadow-sm shadow-emerald-500/15' : 'hover:border-[#29493e]'}"
+                  >
+                    <span class="category-btn-inner">
+                      <span class="w-2.5 h-2.5 rounded-full ${cat.dot} shrink-0"></span>
+                      <span class="category-label-text">${cat.label}</span>
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- حقل الملاحظة -->
+          <div>
+            <label class="block text-xs font-extrabold text-[#9cb5ab] mb-1.5">ملاحظة (اختياري)</label>
+            <input
+              type="text"
+              value="${escapeHTML(state.noteInput)}"
+              oninput="handleNoteTyping(this.value)"
+              placeholder="مثلاً: تصليح، غداء مع الأهل، مسواك..."
+              class="w-full bg-[#0b1511] border border-[#1c332b] focus:border-emerald-500/60 rounded-2xl px-3.5 py-3 text-xs font-bold text-white placeholder-[#4b665c] focus:outline-none"
+            />
+          </div>
+
+          <!-- أزرار الحفظ -->
+          <div class="space-y-2 pt-1">
+            <button
+              id="save-expense-btn"
+              type="submit"
+              ${isValid ? '' : 'disabled'}
+              class="w-full py-4 rounded-2xl font-black text-base flex items-center justify-center gap-2 transition-all ${
+                isValid
+                  ? 'bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-500/20 active:scale-[0.98] cursor-pointer'
+                  : 'bg-[#12261f] text-[#456358] border border-[#1a332a] cursor-not-allowed'
+              }"
+            >
+              <i data-lucide="check" class="w-5 h-5 stroke-[2.5]"></i>
+              <span>${state.editingExpenseId ? 'حفظ التعديل' : 'حفظ الصرفية'}</span>
+            </button>
+
+            ${state.editingExpenseId ? `
+              <button type="button" onclick="cancelEdit()" class="w-full py-2.5 rounded-xl bg-[#162821] text-xs font-extrabold text-[#9bb5ab] hover:text-white">
+                إلغاء التعديل
+              </button>
+            ` : ''}
+          </div>
+        </form>
+      `;
+    }
+
+    function renderSummaryView() {
+      const list = getFilteredExpensesByPeriod(state.summaryPeriod, state.selectedDate);
+      const total = sumExpenses(list);
+
+      const periodNames = {
+        daily: 'مجموع اليوم',
+        weekly: 'مجموع الأسبوع',
+        monthly: 'مجموع الشهر'
+      };
+
+      let subDateText = formatDateSlash(state.selectedDate);
+      if (state.summaryPeriod === 'weekly') {
+        const range = getWeekRange(state.selectedDate);
+        subDateText = `${formatDateSlash(range.start)} - ${formatDateSlash(range.end)}`;
+      } else if (state.summaryPeriod === 'monthly') {
+        const [y, m] = state.selectedDate.split('-').map(Number);
+        subDateText = `${MONTHS_AR[m - 1]} ${y}`;
+      }
+
+      const categoryStats = CATEGORIES.map(cat => {
+        const items = list.filter(e => e.category === cat.id);
+        const sum = sumExpenses(items);
+        const pct = total > 0 ? Math.round((sum / total) * 100) : 0;
+        return { ...cat, items, sum, pct };
+      }).filter(c => c.sum > 0).sort((a, b) => b.sum - a.sum);
+
+      return `
+        <div class="bg-[#0f1c17]/95 border border-[#1c332b] rounded-3xl p-4 shadow-2xl space-y-4 animate-pop">
+          
+          <!-- تبويبات الفترة -->
+          <div class="grid grid-cols-3 bg-[#0a1410] border border-[#192e26] rounded-2xl p-1">
+            ${[
+              { id: 'daily', label: 'يومي' },
+              { id: 'weekly', label: 'أسبوعي' },
+              { id: 'monthly', label: 'شهري' }
+            ].map(tab => {
+              const active = state.summaryPeriod === tab.id;
+              return `
+                <button
+                  onclick="setSummaryPeriod('${tab.id}')"
+                  class="py-2 rounded-xl text-xs font-extrabold transition ${
+                    active ? 'bg-emerald-500 text-emerald-950 shadow' : 'text-[#8ea89e] hover:text-white'
+                  }"
+                >
+                  ${tab.label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- بطاقة المجموع الكلي -->
+          <div class="bg-[#0a1410] border border-[#1a3028] rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-extrabold text-[#8ea89e] mb-1">${periodNames[state.summaryPeriod]}</p>
+              <div class="tabular-nums">
+                <span class="text-2xl sm:text-3xl font-black text-emerald-400">${formatIQD(total)}</span>
+                <span class="text-xs font-extrabold text-[#7d998e] mr-1">د.ع</span>
+              </div>
+            </div>
+            <div class="text-left space-y-1.5">
+              <span class="inline-block px-3 py-1 rounded-full bg-[#13241e] border border-[#1f3b31] text-[11px] font-extrabold text-[#c3dad0] tabular-nums">
+                ${list.length} عمليات
+              </span>
+              <p class="text-[11px] font-bold text-[#678278] tabular-nums">${subDateText}</p>
+            </div>
+          </div>
+
+          <!-- شريط تقدم الميزانية في العرض الشهري -->
+          ${state.summaryPeriod === 'monthly' && state.monthlyBudget > 0 ? (() => {
+            const pctUsed = Math.min(100, Math.round((total / state.monthlyBudget) * 100));
+            const over = total > state.monthlyBudget;
+            return `
+              <div class="bg-[#0a1410] border border-[#1a3028] rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between text-xs font-extrabold">
+                  <span class="text-[#8ea89e]">استهلاك الميزانية (${formatIQD(state.monthlyBudget)} د.ع)</span>
+                  <span class="tabular-nums ${over ? 'text-rose-400' : 'text-amber-300'}">${Math.round((total / state.monthlyBudget) * 100)}%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-[#13241e] overflow-hidden">
+                  <div class="h-full rounded-full transition-all ${over ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${pctUsed}%"></div>
+                </div>
+              </div>
+            `;
+          })() : ''}
+
+          <!-- زر المشاركة -->
+          <button onclick="shareSummaryText()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/15 transition active:scale-[0.98]">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+            <span>مشاركة</span>
+          </button>
+
+          <!-- تفاصيل الصرف حسب التصنيف -->
+          <div>
+            <p class="text-xs font-extrabold text-[#8ea89e] mb-2.5">تفاصيل الصرف (اضغط على البطاقة للتفاصيل)</p>
+            ${categoryStats.length === 0 ? `
+              <div class="bg-[#0a1410] border border-[#192e26] rounded-2xl py-10 px-4 text-center space-y-2">
+                <i data-lucide="inbox" class="w-8 h-8 text-[#365247] mx-auto"></i>
+                <p class="text-xs font-extrabold text-[#7d998e]">لا توجد مصاريف مسجلة في هذه الفترة</p>
+              </div>
+            ` : `
+              <div class="space-y-2.5">
+                ${categoryStats.map(cat => {
+                  const isExpanded = state.expandedCategory === cat.id;
+                  return `
+                    <div class="bg-[#0b1511] border ${isExpanded ? 'border-emerald-500/40' : 'border-[#1a3028]'} rounded-2xl overflow-hidden transition">
+                      <button onclick="toggleExpandCategory('${cat.id}')" class="w-full px-4 py-3.5 flex items-center justify-between text-right">
+                        <div class="flex items-center gap-3 min-w-0">
+                          <span class="w-3 h-3 rounded-full ${cat.dot} shrink-0"></span>
+                          <div class="min-w-0">
+                            <p class="text-sm font-black text-white leading-snug break-words">${cat.label}</p>
+                            <p class="text-[11px] font-bold text-[#6e8a7f] tabular-nums">${cat.items.length} عملية • ${cat.pct}%</p>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-2 tabular-nums shrink-0 mr-2">
+                          <span class="text-sm font-black text-emerald-400">${formatIQD(cat.sum)} <span class="text-[11px] font-extrabold text-[#7d998e]">د.ع</span></span>
+                          <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-[#6e8a7f]"></i>
+                        </div>
+                      </button>
+
+                      ${isExpanded ? `
+                        <div class="border-t border-[#162922] bg-[#08100d] px-3.5 py-2.5 space-y-2">
+                          ${cat.items.map(item => `
+                            <div class="flex items-center justify-between py-1.5 border-b border-[#11211b] last:border-b-0 text-xs">
+                              <div class="min-w-0 pl-2">
+                                <p class="text-[#d6e8e0] font-extrabold break-words">${escapeHTML(item.note) || cat.label}</p>
+                                <p class="text-[10px] font-bold text-[#5e7a6f] tabular-nums">${formatDateSlash(item.date)}</p>
+                              </div>
+                              <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                                <span class="font-black text-white">${formatIQD(item.amount)} د.ع</span>
+                                <button onclick="startEditExpense('${item.id}')" class="p-1 text-[#7d998e] hover:text-amber-300" title="تعديل">
+                                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="deleteExpense('${item.id}')" class="p-1 text-[#7d998e] hover:text-rose-400" title="حذف">
+                                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                              </div>
+                            </div>
+                          `).join('')}
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHistoryView() {
+      let filtered = [...state.expenses];
+
+      if (state.historyMonth) {
+        filtered = filtered.filter(e => e.date.startsWith(state.historyMonth));
+      }
+      if (state.historyFilter !== 'all') {
+        filtered = filtered.filter(e => e.category === state.historyFilter);
+      }
+      if (state.historySearch.trim()) {
+        const q = state.historySearch.trim().toLowerCase();
+        filtered = filtered.filter(e => {
+          const catName = (CATEGORY_MAP[e.category]?.label || '').toLowerCase();
+          const note = (e.note || '').toLowerCase();
+          return catName.includes(q) || note.includes(q) || String(e.amount).includes(q);
+        });
+      }
+
+      filtered.sort((a, b) => (b.date.localeCompare(a.date)) || ((b.createdAt || 0) - (a.createdAt || 0)));
+
+      const grouped = {};
+      filtered.forEach(item => {
+        if (!grouped[item.date]) grouped[item.date] = [];
+        grouped[item.date].push(item);
+      });
+      const dates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+
+      return `
+        <div class="bg-[#0f1c17]/95 border border-[#1c332b] rounded-3xl p-4 shadow-2xl space-y-3.5 animate-pop">
+          
+          <!-- البحث والشهر -->
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-[#5e7a6f] absolute right-3 top-1/2 -translate-y-1/2"></i>
+              <input
+                id="history-search-input"
+                type="text"
+                value="${escapeHTML(state.historySearch)}"
+                oninput="setHistorySearch(this.value)"
+                placeholder="بحث بالملاحظة أو المبلغ..."
+                class="w-full bg-[#0a1410] border border-[#1c332b] focus:border-emerald-500/60 rounded-2xl pr-9 pl-3 py-2.5 text-xs font-bold text-white placeholder-[#4b665c] focus:outline-none"
+              />
+            </div>
+            <input
+              type="month"
+              value="${state.historyMonth}"
+              onchange="setHistoryMonth(this.value)"
+              class="bg-[#0a1410] border border-[#1c332b] rounded-2xl px-2.5 py-2.5 text-xs font-bold text-[#c3dad0] focus:outline-none"
+            />
+          </div>
+
+          <!-- فلتر التصنيفات -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              onclick="setHistoryFilter('all')"
+              class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 border transition ${
+                state.historyFilter === 'all'
+                  ? 'bg-emerald-500 text-emerald-950 border-emerald-500'
+                  : 'bg-[#0b1511] text-[#8ea89e] border-[#1c332b]'
+              }"
+            >
+              الكل (${filtered.length})
+            </button>
+            ${CATEGORIES.map(cat => {
+              const active = state.historyFilter === cat.id;
+              return `
+                <button
+                  onclick="setHistoryFilter('${cat.id}')"
+                  class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 border flex items-center gap-1.5 transition ${
+                    active
+                      ? 'bg-emerald-500/20 text-white border-emerald-400'
+                      : 'bg-[#0b1511] text-[#8ea89e] border-[#1c332b]'
+                  }"
+                >
+                  <span class="w-2 h-2 rounded-full ${cat.dot}"></span>
+                  <span>${cat.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- قائمة العمليات -->
+          ${dates.length === 0 ? `
+            <div class="bg-[#0a1410] border border-[#192e26] rounded-2xl py-12 px-4 text-center space-y-2">
+              <i data-lucide="receipt" class="w-8 h-8 text-[#365247] mx-auto"></i>
+              <p class="text-xs font-extrabold text-[#7d998e]">لا توجد عمليات مطابقة في السجل</p>
+            </div>
+          ` : `
+            <div class="space-y-4 max-h-[54dvh] overflow-y-auto pl-0.5">
+              ${dates.map(dateKey => {
+                const dayItems = grouped[dateKey];
+                const daySum = sumExpenses(dayItems);
+                return `
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between px-1">
+                      <span class="text-xs font-extrabold text-emerald-400">${formatDateArabic(dateKey)}</span>
+                      <span class="text-xs font-extrabold text-[#8ea89e] tabular-nums">${formatIQD(daySum)} د.ع</span>
+                    </div>
+                    <div class="space-y-2">
+                      ${dayItems.map(item => {
+                        const cat = CATEGORY_MAP[item.category] || CATEGORY_MAP.other;
+                        return `
+                          <div class="bg-[#0b1511] border border-[#1a3028] rounded-2xl px-3.5 py-3 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
+                              <span class="w-2.5 h-2.5 rounded-full ${cat.dot} shrink-0"></span>
+                              <div class="min-w-0">
+                                <p class="text-xs font-black text-white leading-snug break-words">${escapeHTML(item.note) || cat.label}</p>
+                                <p class="text-[11px] font-bold text-[#6e8a7f]">${cat.label}</p>
+                              </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                              <span class="text-sm font-black text-emerald-400">${formatIQD(item.amount)} <span class="text-[10px] font-extrabold text-[#7d998e]">د.ع</span></span>
+                              <button onclick="startEditExpense('${item.id}')" class="p-1.5 rounded-lg bg-[#12221c] text-[#8ea89e] hover:text-amber-300" title="تعديل">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                              </button>
+                              <button onclick="deleteExpense('${item.id}')" class="p-1.5 rounded-lg bg-[#12221c] text-[#8ea89e] hover:text-rose-400" title="حذف">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          ${state.expenses.length > 0 ? `
+            <div class="pt-2 border-t border-[#182c25] flex justify-end">
+              <button onclick="openModal('confirmClear')" class="text-[11px] font-extrabold text-rose-400/80 hover:text-rose-400 flex items-center gap-1">
+                <i data-lucide="trash" class="w-3 h-3"></i>
+                <span>مسح كل البيانات</span>
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderBottomNav() {
+      const tabs = [
+        { id: 'add', label: 'إضافة صرفية', icon: 'plus' },
+        { id: 'summary', label: 'الملخص', icon: 'pie-chart' },
+        { id: 'history', label: 'السجل', icon: 'list' }
+      ];
+
+      return `
+        <nav class="mt-auto pt-4">
+          <div class="bg-[#0e1b16]/95 border border-[#1c332b] rounded-3xl p-1.5 grid grid-cols-3 gap-1 shadow-xl">
+            ${tabs.map(t => {
+              const active = state.view === t.id;
+              return `
+                <button
+                  onclick="setView('${t.id}')"
+                  class="py-2.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition ${
+                    active
+                      ? 'bg-[#172e26] text-emerald-400 border border-emerald-500/25 shadow-inner'
+                      : 'text-[#6e8a7f] hover:text-[#b4cdc3]'
+                  }"
+                >
+                  <i data-lucide="${t.icon}" class="w-4 h-4"></i>
+                  <span class="text-[11px] font-extrabold">${t.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </nav>
+      `;
+    }
+
+    function renderModal() {
+      if (!state.modal) return '';
+
+      if (state.modal === 'budget') {
+        const draftFormatted = state.budgetDraft ? formatIQD(state.budgetDraft) : '';
+        return `
+          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-pop" onclick="closeModal()">
+            <div class="w-full max-w-sm bg-[#101f1a] border border-[#234036] rounded-3xl p-5 space-y-4 shadow-2xl" onclick="event.stopPropagation()">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                  <i data-lucide="target" class="w-5 h-5 text-amber-400"></i>
+                  <span>الميزانية الشهرية</span>
+                </h3>
+                <button onclick="closeModal()" class="p-1.5 rounded-xl bg-[#162922] text-[#8ea89e]">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <p class="text-xs font-bold text-[#8ea89e] leading-relaxed">حدّد سقف مصاريفك الشهري لمتابعة المتبقي تلقائياً عند كل صرفية.</p>
+              <div class="relative">
+                <input
+                  id="budget-input"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  autocomplete="off"
+                  autofocus
+                  value="${draftFormatted}"
+                  oninput="handleBudgetTyping(this)"
+                  placeholder="مثلاً: 1,000,000"
+                  class="w-full bg-[#0a1410] border border-[#234036] focus:border-amber-400 rounded-2xl px-4 py-3.5 text-center text-2xl font-black text-white tabular-nums focus:outline-none"
+                />
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-[#7d998e]">د.ع</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="state.budgetDraft='500000'; document.getElementById('budget-input').value='500,000'; document.getElementById('budget-input').focus();" class="py-2 rounded-xl bg-[#0b1511] border border-[#1c332b] text-xs font-extrabold text-[#b4cdc3] tabular-nums">500,000</button>
+                <button type="button" onclick="state.budgetDraft='1000000'; document.getElementById('budget-input').value='1,000,000'; document.getElementById('budget-input').focus();" class="py-2 rounded-xl bg-[#0b1511] border border-[#1c332b] text-xs font-extrabold text-[#b4cdc3] tabular-nums">1,000,000</button>
+                <button type="button" onclick="state.budgetDraft='1500000'; document.getElementById('budget-input').value='1,500,000'; document.getElementById('budget-input').focus();" class="py-2 rounded-xl bg-[#0b1511] border border-[#1c332b] text-xs font-extrabold text-[#b4cdc3] tabular-nums">1,500,000</button>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button onclick="saveBudget()" class="flex-1 py-3 rounded-2xl bg-emerald-500 text-emerald-950 font-black text-sm">حفظ الميزانية</button>
+                ${state.monthlyBudget > 0 ? `<button onclick="state.budgetDraft=''; saveBudget();" class="px-4 py-3 rounded-2xl bg-rose-500/15 text-rose-300 font-extrabold text-xs">إلغاء الحد</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.modal === 'install') {
+        return `
+          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-pop" onclick="closeModal()">
+            <div class="w-full max-w-sm bg-[#101f1a] border border-[#234036] rounded-3xl p-5 space-y-4 shadow-2xl" onclick="event.stopPropagation()">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                  <i data-lucide="smartphone" class="w-5 h-5 text-emerald-400"></i>
+                  <span>تثبيت التطبيق على الآيفون</span>
+                </h3>
+                <button onclick="closeModal()" class="p-1.5 rounded-xl bg-[#162922] text-[#8ea89e]">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <ol class="space-y-3 text-xs font-bold text-[#c3dad0] leading-relaxed">
+                <li class="flex items-start gap-2.5">
+                  <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                  <span>افتح هذه الصفحة عبر متصفح <strong>Safari</strong> في الآيفون.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                  <span>اضغط على زر <strong>المشاركة (Share)</strong> في أسفل الشاشة.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                  <span>اختر <strong>إضافة إلى الصفحة الرئيسية (Add to Home Screen)</strong> ثم اضغط <strong>إضافة</strong>.</span>
+                </li>
+              </ol>
+              <button onclick="closeModal()" class="w-full py-3 rounded-2xl bg-emerald-500 text-emerald-950 font-black text-sm">فهمت</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.modal === 'confirmClear') {
+        return `
+          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-pop" onclick="closeModal()">
+            <div class="w-full max-w-sm bg-[#101f1a] border border-rose-500/30 rounded-3xl p-5 space-y-4 shadow-2xl" onclick="event.stopPropagation()">
+              <h3 class="text-base font-black text-white">تأكيد مسح البيانات</h3>
+              <p class="text-xs font-bold text-[#9bb5ab] leading-relaxed">هل أنت متأكد من حذف جميع المصاريف والميزانية المسجلة؟ لا يمكن التراجع عن هذه الخطوة.</p>
+              <div class="flex items-center gap-2">
+                <button onclick="clearAllData()" class="flex-1 py-3 rounded-2xl bg-rose-500 text-white font-black text-xs">نعم، امسح الكل</button>
+                <button onclick="closeModal()" class="flex-1 py-3 rounded-2xl bg-[#162922] text-[#b4cdc3] font-extrabold text-xs">إلغاء</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function renderToast() {
+      if (!state.toast) return '';
+      const isErr = state.toast.type === 'error';
+      return `
+        <div class="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-extrabold flex items-center gap-2 animate-pop ${
+          isErr
+            ? 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+            : 'bg-[#0e261e]/95 border-emerald-500/40 text-emerald-200'
+        }">
+          <i data-lucide="${isErr ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 ${isErr ? 'text-rose-400' : 'text-emerald-400'}"></i>
+          <span>${escapeHTML(state.toast.message)}</span>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      let mainContent = '';
+      if (state.view === 'add') mainContent = renderAddView();
+      else if (state.view === 'summary') mainContent = renderSummaryView();
+      else mainContent = renderHistoryView();
+
+      app.innerHTML = `
+        ${renderToast()}
+        ${renderHeader()}
+        <main class="flex-1">${mainContent}</main>
+        ${renderBottomNav()}
+        ${renderModal()}
+      `;
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    // التشغيل الأولي
+    render();
+  </script>
+</body>
+</html>
