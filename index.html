@@ -1596,16 +1596,16 @@ document.addEventListener('click',function(event){
                 const days = getShareDaysSummary();
                 const grand = days.reduce((sum, d) => sum + d.total, 0);
                 const names = { weekly: 'الأسبوعي', monthly: 'الشهري' };
+                const countAll = getFilteredExpenses(currentFilter).length;
                 const lines2 = [
                     `📊 تقرير مصروفي (${names[currentFilter] || ''})`,
                     `📅 التاريخ: ${formatNumericDateYMD(new Date())}`,
+                    `💰 المجموع الكلي: ${formatNumber(grand)} د.ع (${countAll} عملية)`,
                     `────────────────────`
                 ];
                 days.forEach(d => {
                     lines2.push(`• ${d.key}: ${formatNumber(d.total)} د.ع`);
                 });
-                lines2.push(`────────────────────`);
-                lines2.push(`💰 مجموع كل الأيام: ${formatNumber(grand)} د.ع`);
                 return lines2.join('\n');
             }
 
@@ -1678,15 +1678,6 @@ document.addEventListener('click',function(event){
                 // التقرير الأسبوعي/الشهري: كل يوم بمجموعه، وبالآخر مجموع كل الأيام
                 const days = getShareDaysSummary();
                 sortedGroups = days.map(d => ({ title: d.key, color: '#10b981', total: d.total, count: d.count, hideCount: true }));
-                if (days.length > 0) {
-                    sortedGroups.push({
-                        title: 'مجموع كل الأيام',
-                        color: '#f59e0b',
-                        total: days.reduce((sum, d) => sum + d.total, 0),
-                        count: filtered.length,
-                        hideCount: true
-                    });
-                }
             } else {
                 const groupsMap = new Map();
                 filtered.forEach(item => {
@@ -1740,18 +1731,18 @@ document.addEventListener('click',function(event){
             ctx.font = '600 18px Cairo, sans-serif';
             ctx.fillText(headerDate, canvas.width - 56, 114);
 
-            ctx.fillStyle = '#101816';
+            ctx.fillStyle = '#10b981';
             roundRect(ctx, 52, 136, canvas.width - 104, 72, 18);
             ctx.fill();
 
-            ctx.fillStyle = '#10b981';
-            ctx.font = '900 28px Cairo, sans-serif';
-            ctx.fillText(`${formatNumber(totalAmount)} د.ع`, canvas.width - 74, 181);
+            ctx.fillStyle = '#07110e';
+            ctx.font = '900 36px Cairo, sans-serif';
+            ctx.fillText(`${formatNumber(totalAmount)} د.ع`, canvas.width - 74, 185);
 
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#9ca3af';
-            ctx.font = '700 18px Cairo, sans-serif';
-            ctx.fillText(`${filtered.length} عملية`, 74, 180);
+            ctx.fillStyle = '#07110e';
+            ctx.font = '800 20px Cairo, sans-serif';
+            ctx.fillText(`${filtered.length} عملية`, 74, 182);
 
             let y = 242;
             if (sortedGroups.length === 0) {
